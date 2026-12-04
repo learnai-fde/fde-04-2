@@ -40,8 +40,8 @@ class ServiceConfig(BaseModel):
     def _validate_port(cls, value: int) -> int:
         if isinstance(value, bool) or not isinstance(value, int):
             raise ValueError("port must be an integer, not bool")
-        if value < 1 or value > 65535:
-            raise ValueError("port must be between 1 and 65535")
+        if value < 0 or value > 65535:
+            raise ValueError("port must be between 0 and 65535")
         return value
 
 
