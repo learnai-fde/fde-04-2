@@ -79,4 +79,6 @@ def test_rejects_boolean_or_out_of_range_port() -> None:
     with pytest.raises(ValidationError):
         ServiceConfig(port=True)  # type: ignore[arg-type]
     with pytest.raises(ValidationError):
+        ServiceConfig(port=-1)
+    with pytest.raises(ValidationError):
         ServiceConfig(port=70000)
