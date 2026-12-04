@@ -25,8 +25,6 @@ RUN groupadd --system --gid 10001 appgroup \
     && useradd --system --uid 10001 --gid 10001 --no-create-home appuser
 
 COPY --from=builder /install /install
-COPY src ./src
-
 USER appuser
 EXPOSE 8080
 
