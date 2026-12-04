@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import html
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -70,16 +71,29 @@ def default_readiness_check() -> tuple[bool, str]:
 
 
 def render_status_html(config: ServiceConfig, ready: bool, detail: str) -> str:
-    """Render a minimal HTML page for operator health inspection."""
+    """Render a minimal HTML page with all dynamic values HTML-escaped."""
     badge = "READY" if ready else "NOT READY"
+    service_name = html.escape(config.service_name)
+    environment = html.escape(config.environment)
+    safe_detail = html.escape(str(detail))
     return (
-        "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">"
-        f"<title>{config.service_name} Status</title></head><body>"
-        f"<h1>{config.service_name}</h1>"
-        f"<p>Environment: {config.environment}</p>"
-        f"<p>Readiness: <strong>{badge}</strong> ({detail})</p>"
+        '<!doctype html><html lang="en"><head><meta charset="utf-8">'
+        f"<title>{service_name} Status</title></head><body>"
+        f"<h1>{service_name}</h1>"
+        f"<p>Environment: {environment}</p>"
+        f"<p>Readiness: <strong>{badge}</strong> ({safe_detail})</p>"
         "</body></html>"
     )
+
+
+def _safe_readiness_check(readiness_fn: ReadinessCheckFn) -> tuple[bool, str]:
+    """Convert readiness-check exceptions into a controlled not-ready result."""
+    try:
+        ready, detail = readiness_fn()
+        return bool(ready), str(detail)
+    except Exception:
+        # Avoid exposing exception details that may contain secrets or internals.
+        return False, "readiness check failed"
 
 
 def create_handler_class(
@@ -115,7 +129,7 @@ def create_handler_class(
                 return
 
             if path == "/ready":
-                ready, detail = readiness_fn()
+                ready, detail = _safe_readiness_check(readiness_fn)
                 code = 200 if ready else 503
                 self._send_json(
                     code,
@@ -128,9 +142,9 @@ def create_handler_class(
                 return
 
             if path == "/":
-                ready, detail = readiness_fn()
-                html = render_status_html(config, bool(ready), detail)
-                self._send_html(200, html)
+                ready, detail = _safe_readiness_check(readiness_fn)
+                page = render_status_html(config, ready, detail)
+                self._send_html(200, page)
                 return
 
             self._send_json(404, {"error": "not_found", "path": path})
