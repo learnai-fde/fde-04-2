@@ -1,4 +1,4 @@
-name: Test and Docker Release Build
+name: Test and Docker Release-Build Validation
 
 on:
   push:
@@ -29,3 +29,17 @@ jobs:
 
       - name: Build Docker image
         run: docker build -t fde-04-2:ci .
+
+      - name: Smoke-test container health endpoints and non-root user
+        run: |
+          docker run -d --name fde-04-2-smoke -p 8080:8080 fde-04-2:ci
+          trap 'docker rm -f fde-04-2-smoke >/dev/null 2>&1 || true' EXIT
+          for attempt in $(seq 1 20); do
+            if curl --fail --silent http://127.0.0.1:8080/health >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl --fail http://127.0.0.1:8080/health
+          curl --fail http://127.0.0.1:8080/ready
+          test "$(docker exec fde-04-2-smoke id -u)" != "0"
